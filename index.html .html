@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TABINOTE</title>
+<meta name="claude:search" content="個人用の旅行管理アプリ。旅行、日ごとの予定、持ち物リストとプリセット、予約情報を記録する。黒とオレンジの雑誌風デザイン。">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#17191A;--card:#25292B;--sub:#303437;--ac:#FF5A36;--tx:#E9E7DF;--mu:#92989A;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 "Noto Sans JP",sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 48px}
+h1,.big{font-family:Oswald,sans-serif;font-size:56px;line-height:1;margin:8px 0 16px}h2{font-size:22px;margin:12px 0}h3{font-size:16px;margin:24px 0 8px;border-bottom:1px solid var(--mu)}
+button,input,select,textarea{font:inherit;color:var(--tx);background:var(--sub);border:1px solid var(--sub);border-radius:0;min-height:46px;padding:8px 12px}
+input,select,textarea{width:100%;font-size:16px}input[type=checkbox]{width:26px;min-height:26px;accent-color:var(--ac)}
+.p,.on{background:var(--ac);color:#17191A;font-weight:700;border-color:var(--ac)}
+.w{width:100%;margin-top:10px}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;overflow-x:auto;gap:4px;margin:12px 0}.tabs button{white-space:nowrap;flex:1 0 auto}
+.card{background:var(--card);padding:12px;margin-top:10px;border-left:3px solid var(--sub)}.card.hot{border-color:var(--ac)}
+.cover{height:190px;background:var(--sub) center/cover;display:flex;align-items:flex-end;margin:0 -12px}.cover span{background:var(--bg);padding:4px 12px;font-weight:700}
+small{color:var(--mu);font-size:14px;display:block;white-space:pre-wrap}.grow{flex:1;min-width:0}
+dialog{width:100%;max-width:520px;max-height:90%;margin:auto auto 0;background:var(--card);color:var(--tx);border:0;border-top:3px solid var(--ac);padding:16px}dialog::backdrop{background:#000b}
+label{display:block;margin-top:12px;font-weight:700}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:#17191A;padding:12px;font-weight:700;display:none;z-index:9}
+.cover{background-image:none;border-bottom:4px solid var(--ac)}.cover span{text-transform:none}.hero{height:220px;margin:12px -16px 0}
+h1{letter-spacing:.02em;border-bottom:1px solid var(--mu);padding-bottom:12px}h2{line-height:1.3}
+label.item{margin:0;padding:10px 0;font-weight:400}input:checked~label.item{color:var(--mu);text-decoration:line-through}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac)}
+a{color:var(--ac);padding:8px 8px 8px 0}
+.btn{display:block;text-align:center;padding:10px;margin-top:10px}.th{width:72px;height:72px;object-fit:cover}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.grid button{padding:0;aspect-ratio:1}.grid img{width:100%;height:100%;object-fit:cover}
+button{min-height:48px}h3{border-left:4px solid var(--ac);padding-left:8px}#dlg input[type=date],#dlg input[type=time],#dlg input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;display:block}
+</style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),
+esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CATS=['衣類','貴重品','電子機器','日用品','その他'],KINDS=['移動','観光','食事','カフェ','買い物','イベント','宿泊','その他'],
+MOVE=['なし','🚶 徒歩','🚃 電車','🚌 バス','🚗 車','✈️ 飛行機','🚕 タクシー'],BOOK=['飛行機','電車','バス','ホテル','その他'];
+const PREF={北海道:'札幌,函館,小樽,旭川',青森県:'青森,弘前,八戸',岩手県:'盛岡,花巻,平泉',宮城県:'仙台,松島,石巻',秋田県:'秋田,仙北,男鹿',山形県:'山形,米沢,鶴岡',福島県:'福島,会津若松,郡山',茨城県:'水戸,つくば,ひたちなか',栃木県:'宇都宮,日光,那須',群馬県:'前橋,高崎,草津',埼玉県:'さいたま,川越,秩父',千葉県:'千葉,成田,浦安,館山',東京都:'新宿区,台東区,渋谷区,八王子',神奈川県:'横浜,鎌倉,箱根,川崎',新潟県:'新潟,長岡,佐渡',富山県:'富山,高岡',石川県:'金沢,七尾,加賀',福井県:'福井,敦賀,小浜',山梨県:'甲府,富士河口湖,北杜',長野県:'長野,松本,軽井沢',岐阜県:'岐阜,高山,下呂',静岡県:'静岡,浜松,熱海,伊東',愛知県:'名古屋,犬山,豊橋',三重県:'津,伊勢,鳥羽',滋賀県:'大津,彦根,長浜',京都府:'京都,宇治,宮津',大阪府:'大阪,堺',兵庫県:'神戸,姫路,豊岡',奈良県:'奈良,吉野,斑鳩',和歌山県:'和歌山,白浜,高野',鳥取県:'鳥取,米子,境港',島根県:'松江,出雲',岡山県:'岡山,倉敷',広島県:'広島,尾道,廿日市,呉',山口県:'山口,下関,萩',徳島県:'徳島,鳴門,三好',香川県:'高松,琴平,小豆島',愛媛県:'松山,今治,内子',高知県:'高知,四万十,室戸',福岡県:'福岡,北九州,太宰府',佐賀県:'佐賀,唐津,有田',長崎県:'長崎,佐世保,五島',熊本県:'熊本,阿蘇,天草',大分県:'大分,別府,由布',宮崎県:'宮崎,日南,高千穂',鹿児島県:'鹿児島,指宿,屋久島',沖縄県:'那覇,名護,石垣,宮古島',海外:''};
+const items=s=>s.split('/').flatMap((g,i)=>g?g.split(',').map(n=>({id:uid(),cat:CATS[i],name:n,qty:'1'})):[]);
+const BASE='/財布,身分証,家の鍵/スマホ,充電器,モバイルバッテリー/歯ブラシ,常備薬,ハンカチ';
+const presets=()=>[['いつもの旅行セット',BASE],['1泊用セット','下着,靴下,着替え/財布/充電器/歯ブラシ'],['2〜3泊用セット','下着,靴下,トップス,ボトムス,部屋着/財布,保険証/充電器,モバイルバッテリー/洗面用具,タオル/エコバッグ'],['長期旅行セット','下着,靴下,トップス,ボトムス/現金,カード/充電器,変換プラグ/洗濯洗剤,常備薬,爪切り/圧縮袋'],['冬の旅行セット','上着,手袋,マフラー,暖かい下着///カイロ,リップクリーム,保湿クリーム'],['夏の旅行セット','帽子,サングラス,速乾シャツ///日焼け止め,汗拭きシート,虫よけ/水筒']].map(([name,s])=>({id:uid(),name,items:items(s)}));
+let db,locked=false,view={s:'list',tab:'予定'};
+try{db=JSON.parse(localStorage.getItem('tabinote'))}catch(e){locked=true}
+db=db||{trips:[],presets:presets()};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3500)}
+function save(m='保存しました'){try{if(locked)throw 0;localStorage.setItem('tabinote',JSON.stringify(db));toast(m)}catch(e){toast('保存できませんでした。閉じると変更が消えます')}render()}
+const ymd=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>ymd(new Date()),plus3=s=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+3);return ymd(d)};
+const status=t=>today()<t.start?'予定':today()>t.end?'完了':'旅行中';
+const jp=d=>{const x=new Date(d+'T00:00');return `${x.getMonth()+1}/${x.getDate()}(${'日月火水木金土'[x.getDay()]})`};
+const trip=()=>db.trips.find(t=>t.id===view.id);
+const target=()=>view.s==='preset'?db.presets.find(p=>p.id===view.pid):trip();
+const tabs=(a,cur,act)=>`<div class="tabs">${a.map(([v,l])=>`<button class="${v===cur?'on':''}" data-a="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const btn=(a,l,c='',v='')=>`<button class="${c}" data-a="${a}" data-v="${v}">${l}</button>`;
+
+const money=v=>{const n=String(v??'').normalize('NFKC').replace(/\D/g,'').slice(0,9);return n?'¥'+Number(n).toLocaleString('ja-JP'):''};
+/* 入力シート: [キー,ラベル,種類,選択肢,必須] */
+function form(title,fields,val,ok,del){
+const d=$('#dlg');
+d.innerHTML=`<h2 tabindex="-1" autofocus>${title}</h2>`+fields.map(([k,l,type='text',o,req])=>{const v=val[k]??'';let h;
+if(type==='select')h=`<select name="${k}">${o.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+else if(type==='chips')h=`<input type="hidden" name="${k}" value="${esc(v||o[0])}"><div class="row">${o.map(x=>`<button type="button" class="${x===(v||o[0])?'on':''}" data-chip="${k}">${x}</button>`).join('')}</div>`;
+else if(type==='area')h=`<textarea name="${k}" rows="3">${esc(v)}</textarea>`;
+else if(type==='photo')h=`<input type="file" accept="image/*" data-photo="${k}"><input type="hidden" name="${k}" value="${esc(v)}">`;
+else if(type==='number')h=`<input type="text" inputmode="numeric" data-money name="${k}" value="${money(v)}" placeholder="¥0">`;
+else h=`<input type="${type}" name="${k}" value="${esc(v)}">${o?`<div class="row" data-sug="${k}">${sug(k,o)}</div>`:''}`;
+return `<label>${l}${req?'（必須）':''}</label>${h}`}).join('')+`<button class="p w" id="ok">${fields[0][0]==='a'?'調べる':'保存する'}</button><button class="w" id="no">キャンセル</button>${del?'<button class="w" id="del">削除する</button>':''}`;
+const get=()=>Object.fromEntries([...d.querySelectorAll('[name]')].map(e=>[e.name,e.dataset.money===undefined?e.value.trim():money(e.value).replace(/\D/g,'')]));
+const cand=()=>{const c=d.querySelector('[name=cat]'),b=d.querySelector('[data-sug=name]');if(c&&b)b.innerHTML=sug('name',[...new Set(presets().flatMap(p=>p.items).filter(i=>i.cat===c.value).map(i=>i.name))])};
+const air=()=>{d.querySelectorAll('.air').forEach(e=>e.remove());const k=d.querySelector('[name=kind]');const rail=k?.value==='電車';if(!(rail||k?.value==='飛行機')||!d.querySelector('[name=no]'))return;
+const sta='札幌,新千歳空港,小樽,旭川,帯広,釧路,新函館北斗,函館,新青森,盛岡,仙台,秋田,山形,新潟,金沢,敦賀,長野,軽井沢,大宮,上野,東京,品川,新宿,渋谷,池袋,横浜,新横浜,小田原,熱海,静岡,名古屋,京都,新大阪,大阪,難波,新神戸,岡山,広島,新山口,小倉,博多,熊本,鹿児島中央,長崎,高松,松山';
+const ports='新千歳,丘珠,函館,旭川,帯広,釧路,女満別,中標津,稚内,紋別,青森,花巻,仙台,秋田,山形,新潟,羽田,成田,茨城,小松,富山,松本,静岡,中部（セントレア）,県営名古屋,伊丹,関西,神戸,南紀白浜,岡山,広島,山口宇部,米子,出雲,高松,松山,高知,徳島,福岡,北九州,佐賀,長崎,熊本,大分,宮崎,鹿児島,那覇,石垣,宮古';
+for(const[n,list,l]of rail?[['name','JR北海道,JR東日本,JR東海,JR西日本,JR四国,JR九州,東京メトロ,東急,小田急,京王,西武,東武,京成,京急,名鉄,近鉄,阪急,阪神,南海,京阪,西鉄','鉄道会社を選ぶ'],['from',sta,'出発駅を選ぶ'],['to',sta,'到着駅を選ぶ']]:[['name','ANA,JAL,スカイマーク,AIRDO,ピーチ,ジェットスター・ジャパン,ソラシドエア,スターフライヤー,フジドリームエアラインズ,スプリング・ジャパン,IBEXエアラインズ,トキエア','航空会社を選ぶ'],['from',ports,'出発空港を選ぶ'],['to',ports,'到着空港を選ぶ']])d.querySelector(`[name=${n}]`).insertAdjacentHTML('beforebegin',`<select class="air" data-fill="${n}"><option value="">${l}</option>${list.split(',').map(x=>`<option>${x}</option>`).join('')}</select>`)};
+const around=()=>{d.querySelector('#around')?.remove();const f=d.querySelector('[name=from]');if(!f||!d.querySelector('[name=move]'))return;
+const day=d.querySelector('[name=date]').value,at=f.value,a=trip().events.filter(e=>e.date===day&&e.id!==val.id).sort((x,y)=>(x.from||'99').localeCompare(y.from||'99')),
+rows=a.map(e=>`<small>${e.from||'時刻未定'}${e.to?'〜'+e.to:''}　${esc(e.title)}</small>`);
+if(at){const i=a.findIndex(e=>(e.from||'99')>at);rows.splice(i<0?a.length:i,0,`<b style="color:var(--ac)">${esc(at)}　← この予定はここ</b>`)}
+f.previousElementSibling.insertAdjacentHTML('beforebegin',`<div id="around" class="card"><b>この日のほかの予定</b>${a.length?'':'<small>まだありません</small>'}<div>${rows.join('')}</div></div>`)};
+const city=()=>{const p=d.querySelector('[name=pref]'),b=d.querySelector('[data-sug=city]');if(p&&b)b.innerHTML=sug('city',PREF[p.value].split(',').filter(Boolean))};
+city();cand();air();around();d.oninput=e=>{if(e.target.dataset.money!==undefined&&!e.isComposing)e.target.value=money(e.target.value)};d.onchange=e=>{const to=e.target.dataset.fill;if(to&&e.target.value)d.querySelector(`[name=${to}]`).value=e.target.value;
+if(['date','from'].includes(e.target.name))around();
+if(e.target.name==='pref'){d.querySelector('[name=city]').value='';city()}
+if(e.target.name==='start'&&e.target.value)d.querySelector('[name=end]').value=plus3(e.target.value);
+const k=e.target.dataset.photo,f=k&&e.target.files[0];if(f){const i=new Image;i.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,900/i.width);c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);d.querySelector(`[name=${k}]`).value=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(i.src);toast('写真を読み込みました')};i.onerror=()=>toast('この写真は読み込めません');i.src=URL.createObjectURL(f)}};
+d.onclick=e=>{const b=e.target.closest('button');if(!b)return;const{chip,pick}=b.dataset;
+if(chip){d.querySelector(`[name=${chip}]`).value=b.textContent;[...b.parentNode.children].forEach(x=>x.className=x===b?'on':'');cand();air()}
+else if(pick)d.querySelector(`[name=${pick}]`).value=b.textContent;
+else if(b.id==='no')d.close();
+else if(b.id==='del'){d.close();confirmBox('削除しますか？元に戻せません。',del)}
+else if(b.id==='ok'){const v=get(),m=fields.find(f=>f[4]&&!v[f[0]]);if(m)return toast(m[1]+'を入力してください');
+if(v.end&&v.start&&fields.some(f=>f[2]==='date')&&v.end<v.start)return toast('帰宅日は出発日以降にしてください');
+d.close();ok(v)}};
+d.showModal()}
+const sug=(k,a)=>a.map(x=>`<button type="button" data-pick="${k}">${esc(x)}</button>`).join('');
+function confirmBox(msg,yes){const d=$('#dlg');d.innerHTML=`<h2>${msg}</h2><button class="p w" id="y">実行する</button><button class="w" id="n">やめる</button>`;d.onchange=null;d.onclick=e=>{if(e.target.id==='y'){d.close();yes()}if(e.target.id==='n')d.close()};d.showModal()}
+const upsert=(list,old,v)=>old?Object.assign(old,v):list.push({id:uid(),...v});
+const drop=(list,x)=>list.splice(list.indexOf(x),1);
+
+function editTrip(t){form(t?'旅行を編集':'旅行を追加',[['name','旅行名','text',null,1],['pref','都道府県','select',Object.keys(PREF)],['city','市区町村','text',[]],['start','出発日','date',null,1],['end','帰宅日','date',null,1],['cover','表紙写真','photo'],['memo','旅行メモ','area']],t||{pref:'東京都',start:today(),end:plus3(today())},
+v=>{if(t)Object.assign(t,v);else{const n={id:uid(),events:[],pack:[],books:[],...v};db.trips.push(n);Object.assign(view,{s:'trip',id:n.id,tab:'予定',day:null})}save()},
+t&&(()=>{drop(db.trips,t);(t.photos||[]).forEach(p=>idb('delete',p.id).catch(()=>{}));view={s:'list'};save('旅行を削除しました')}))}
+function editEvent(x,pre){const t=trip(),used=k=>[...new Set(db.trips.flatMap(a=>a.events.map(e=>e[k])).filter(Boolean))].slice(-4);
+form(x?'予定を編集':'予定を追加',[['date','日付','date',null,1],['kind','種類','chips',KINDS],['title','予定名','text',null,1],['from','開始時刻','time'],['to','終了時刻','time'],['place','場所','text',used('place')],['addr','住所'],['move','移動手段','chips',MOVE],['cost','費用（円）','number'],['memo','メモ','area']],x||pre||{date:view.day},v=>{upsert(t.events,x,v);view.day=v.date;save()},x&&(()=>{drop(t.events,x);save('削除しました')}))}
+function editItem(x){const L=target();const all=[...new Set(presets().flatMap(p=>p.items.map(i=>i.name)))];
+form(x?'持ち物を編集':'持ち物を追加',[['cat','カテゴリ','chips',CATS],['name','品名','text',x?null:all,1],['qty','個数','select',['1','2','3','4','5','6','7']]],x||{},v=>{const list=L.items||L.pack;if(list.some(i=>i!==x&&i.name===v.name))return toast('同じ持ち物がすでにあります');upsert(list,x,v);save()},x&&(()=>{drop(L.items||L.pack,x);save('削除しました')}))}
+function editBook(x){const t=trip();form(x?'予約を編集':'予約を追加',[['kind','カテゴリ','chips',BOOK],['name','会社名・施設名','text',null,1],['no','予約番号'],['dep','出発・チェックイン','datetime-local'],['arr','到着・チェックアウト','datetime-local'],['from','出発地'],['to','到着地'],['cost','費用（円）','number'],['addr','住所'],['memo','メモ','area']],x||{},v=>{upsert(t.books,x,v);save()},x&&(()=>{drop(t.books,x);save('削除しました')}))}
+function merge(src){const t=trip();let n=0;src.forEach(i=>{if(!t.pack.some(p=>p.name===i.name)){t.pack.push({...i,id:uid(),done:false});n++}});save(n+'件を追加しました')}
+
+function packing(list,isPreset){const done=list.filter(i=>i.done).length;
+return (isPreset?'':`<h2><span style="color:var(--ac)">${done}</span> / ${list.length} 準備完了（残り${list.length-done}）</h2><progress max="${list.length||1}" value="${done}" style="width:100%;accent-color:var(--ac)"></progress>`)+btn('addItem','持ち物を追加','p w')+
+CATS.map(c=>{const a=list.filter(i=>i.cat===c);return a.length?`<h3>${c}</h3>`+a.map(i=>`<div class="card row">${isPreset?'':`<input type="checkbox" id="c${i.id}" data-a="check" data-v="${i.id}" ${i.done?'checked':''} aria-label="${esc(i.name)}">`}<label class="grow item" for="c${i.id}">${esc(i.name)}${i.qty>1?' ×'+i.qty:''}</label>${btn('item','編集','',i.id)}</div>`).join(''):''}).join('')}
+/* おでかけガイド */
+const G={観光:'人気スポット,穴場スポット,雨の日おすすめ,無料で楽しめる,一人でも楽しめる',グルメ:'人気のお店,一人で入りやすいお店,地元民おすすめ,ご当地グルメ,コスパの良いお店',カフェ:'人気カフェ,一人で入りやすいカフェ,隠れ家カフェ',お土産:'定番土産,地域限定土産,ばらまき土産,自分用におすすめ',体験:'人気体験,一人参加しやすい体験,雨の日おすすめ',お酒:'ご当地クラフトビール,日本酒・地酒,ウイスキー・ジン,ご当地サワー・カクテル,お土産におすすめのお酒,一人でも入りやすい酒場,飲み比べができるお店'};
+const found={};let busy=false,err='';
+const gkey=t=>[t.id,t.pref,t.city,view.cat,view.genre].join('|');
+function card(x,v,saved={}){const url=/^https:\/\//.test(x.url)?x.url:'';
+return `<div class="card"><b>${esc(x.name)}</b><div>${esc(x.point)}</div><small>${esc([x.solo&&'一人向きの理由: '+x.solo,x.addr&&'住所: '+x.addr,'営業時間: '+(x.hours||'未確認'),'料金: '+(x.price||'未確認')].filter(Boolean).join('\n'))}</small>
+<div class="row"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+' '+(x.addr||''))}" target="_blank" rel="noopener">地図を開く</a>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">公式サイト</a>`:''}</div>
+<div class="row">${[['fav','お気に入り'],['want','行きたい'],['visited','訪問済み']].map(([k,l])=>btn(k,l,saved[k]?'on':'',v)).join('')}${btn('toPlan','予定に追加','',v)}</div></div>`}
+function guide(t){const spots=t.spots||[],r=found[gkey(t)];
+let h=tabs(Object.keys(G).map(c=>[c,c]),view.cat,'cat');
+if(view.cat)h+=`<div class="row">${G[view.cat].split(',').map(g=>btn('genre',g+'5選',g===view.genre?'on':'',g)).join('')}</div>`;
+if(view.genre)h+=(window.claude?btn('search',busy?'検索中…（1分ほどかかることがあります）':'ウェブで検索する','p w'):'')+ext(`${t.pref}${t.city} ${view.cat} ${view.genre}`,'Googleで検索する');
+if(err)h+=`<div class="card hot">${err}</div>`;
+if(r){h+='<small>AIがウェブ検索でまとめた情報です。順位ではありません。営業時間と料金は公式サイトで確認してください。</small>';
+for(const type of ['商品','お店','']){const a=r.items.map((x,i)=>[x,i]).filter(([x])=>view.cat==='お酒'?(x.type==='商品'?'商品':'お店')===type:type==='');
+if(a.length)h+=(type?`<h3>${type==='商品'?'買えるお酒':'飲めるお店'}</h3>`:'')+a.map(([x,i])=>card(x,'r'+i,spots.find(s=>s.name===x.name))).join('')}
+h+=r.sources.filter(s=>/^https:\/\//.test(s.url)).map(s=>`<small><a href="${esc(s.url)}" target="_blank" rel="noopener">参照: ${esc(s.title||s.url)}</a></small>`).join('')}
+const kept=spots.filter(s=>s.fav||s.want||s.visited);
+return h+'<h3>保存した場所</h3>'+(kept.map(s=>card(s,'s'+s.id,s)).join('')||'<small>お気に入りや行きたい場所がここに並びます。</small>')}
+async function search(){const t=trip(),key=gkey(t),cat=view.cat,genre=view.genre;if(busy)return;busy=true;err='';render();
+try{const sample=await window.claude?.use('sample');
+if(!sample||!(await sample.limits()).webSearch)throw{code:'unavailable'};
+const res=await sample(`ウェブ検索して、${t.pref}${t.city}の「${cat}」の「${genre}」を最大5件挙げてください。実在を確認できたものだけ。順位は付けない。確認できない項目は空文字。説明は短く日本語で。JSONだけを返す: {"items":[{"name":"","point":"おすすめポイント","solo":"一人向きのジャンルの場合のみ具体的な理由","addr":"","hours":"","price":"","url":"公式サイト","type":"商品かお店"}]}`,{webSearch:true});
+const j=JSON.parse(res.text.slice(res.text.indexOf('{'),res.text.lastIndexOf('}')+1));
+if(!j.items?.length)throw 0;found[key]={items:j.items.slice(0,5),sources:(res.sources||[]).slice(0,5)}}
+catch(e){err=e?.code==='unavailable'?'この画面ではウェブ検索を使えません。':e?.code==='rate_limited'?'利用回数の上限です。時間をおいて試してください。':e?.code==='not_granted'?'検索が許可されていません。':'情報を取得できませんでした。もう一度お試しください。'}
+busy=false;render()}
+function spot(v){const t=trip();t.spots=t.spots||[];if(v[0]==='s')return t.spots.find(s=>s.id===v.slice(1));
+const x=found[gkey(t)].items[v.slice(1)];let s=t.spots.find(s=>s.name===x.name);if(!s){s={...x,id:uid()};t.spots.push(s)}return s}
+const mark=k=>v=>{const s=spot(v);s[k]=!s[k];save()};
+
+/* 天気 */
+let wxBusy=false,wxErr='';
+const tripDays=t=>{const a=[];for(let d=new Date(t.start+'T00:00');ymd(d)<=t.end&&a.length<60;d.setDate(d.getDate()+1))a.push(ymd(d));return a};
+const inRange=d=>{const l=new Date();l.setDate(l.getDate()+9);return d>=today()&&d<=ymd(l)};
+const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+const wxData=t=>t.weather&&t.weather.place===t.pref+t.city?t.weather:null;
+function wxTips(t){const w=wxData(t),a=w?tripDays(t).filter(inRange).map(d=>w.days[d]).filter(Boolean):[],r=[];
+if(a.some(x=>x.rain>=50))r.push(['日用品','折りたたみ傘']);
+if(a.some(x=>x.max!==null&&x.max<=12))r.push(['衣類','上着'],['衣類','手袋'],['日用品','カイロ']);
+if(a.some(x=>x.max>=28))r.push(['日用品','日焼け止め'],['その他','飲み物']);return r}
+function wear(max,min){if(max===null)return '';
+const s=max>=28?'半袖、薄手のボトムス、帽子':max>=23?'半袖や薄手のシャツ':max>=18?'長袖シャツ、薄手の羽織り':max>=13?'スウェットや薄手のニット、ジャケット':max>=8?'ニット、コート':'厚手のコートやダウン、マフラー、手袋';
+return `<small>おすすめの服装: ${s}${min!==null&&max-min>=8?'\n朝晩は冷えるので、脱ぎ着できる上着を足してください':''}</small>`}
+function weather(t){const w=wxData(t),days=tripDays(t),tips=wxTips(t),f=v=>v===null?'不明':v;
+let h=`<h3>旅行先の天気：${esc(t.city||t.pref)}</h3>`;
+h+=ext(`${t.city||t.pref} 天気予報`,'天気予報サイトで確認する');
+if(!window.claude)h+='<small>Safariではアプリ内の予報取得は使えません。</small>';else if(days.some(inRange))h+=btn('wx',wxBusy?'取得中…':w?'予報を更新する':'予報を取得する','p w');else h+='<small>予報を取得できるのは今日から10日先までです。</small>';
+if(wxErr)h+=`<div class="card hot">${wxErr}</div>`;
+h+=days.map(d=>{const x=inRange(d)&&w&&w.days[d];if(!x)return `<div class="card"><b>${jp(d)}</b><small>${inRange(d)?'未取得':'予報対象外'}</small></div>`;
+const i=/雪/.test(x.sky)?'❄️':/雨/.test(x.sky)?'🌧️':/晴/.test(x.sky)?'☀️':'☁️';
+return `<div class="card"><b>${jp(d)}　${i} ${esc(x.sky)}</b><div>最高 ${f(x.max)}℃　最低 ${f(x.min)}℃　降水確率 ${f(x.rain)}%</div>${wear(x.max,x.min)}</div>`}).join('');
+if(w)h+=`<small>${esc(w.at)}に取得</small>`+w.sources.filter(s=>/^https:\/\//.test(s.url)).map(s=>`<small><a href="${esc(s.url)}" target="_blank" rel="noopener">参照: ${esc(s.title||s.url)}</a></small>`).join('');
+if(tips.length)h+=`<h3>天気に合わせた持ち物</h3><div class="card hot">${tips.map(x=>x[1]).join('、')}</div>`+btn('wxAdd','持ち物リストに追加','w');
+return h}
+async function getWx(){const t=trip(),dates=tripDays(t).filter(inRange);if(wxBusy)return;wxBusy=true;wxErr='';render();
+try{const sample=await window.claude?.use('sample');
+if(!sample||!(await sample.limits()).webSearch)throw{code:'unavailable'};
+const res=await sample(`今日は${today()}。ウェブ検索で${t.pref}${t.city}の最新の天気予報を調べ、次の日付だけ答えてください: ${dates.join(',')}。発表されていない日は含めない。推測や平年値は使わない。不明な数値はnull。JSONだけを返す: {"days":[{"date":"YYYY-MM-DD","sky":"晴れ","max":0,"min":0,"rain":0}]}`,{webSearch:true});
+const j=JSON.parse(res.text.slice(res.text.indexOf('{'),res.text.lastIndexOf('}')+1)),days={};
+j.days.filter(x=>dates.includes(x.date)).forEach(x=>days[x.date]={sky:String(x.sky||'不明'),max:num(x.max),min:num(x.min),rain:num(x.rain)});
+if(!Object.keys(days).length||!res.sources?.length)throw 0;
+t.weather={place:t.pref+t.city,at:new Date().toLocaleString('ja-JP'),days,sources:res.sources.slice(0,3)};wxBusy=false;return save('予報を取得しました')}
+catch(e){wxErr=e?.code==='unavailable'?'この画面ではウェブ検索を使えません。':e?.code==='rate_limited'?'利用回数の上限です。時間をおいて試してください。':'予報を確認できませんでした。もう一度お試しください。'}
+wxBusy=false;render()}
+
+/* 思い出・写真 */
+const idb=(m,...a)=>new Promise((ok,no)=>{const r=indexedDB.open('tabinote',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onerror=()=>no(r.error);r.onsuccess=()=>{const tx=r.result.transaction('p',m==='get'?'readonly':'readwrite'),q=tx.objectStore('p')[m](...a);tx.oncomplete=()=>{r.result.close();ok(q.result)};tx.onabort=()=>no(tx.error)}});
+async function exif(f){const v=new DataView(await f.slice(0,262144).arrayBuffer()),out={};try{if(v.getUint16(0)!==0xFFD8)return out;let o=2;while(o<v.byteLength){if(v.getUint16(o)===0xFFE1&&v.getUint32(o+4)===0x45786966)break;o+=2+v.getUint16(o+2)}
+const b=o+10,le=v.getUint16(b)===0x4949,u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le),ifd=p=>{const r={};for(let i=0,n=u16(b+p);i<n;i++){const e=b+p+2+i*12;r[u16(e)]=e}return r},i0=ifd(u32(b+4));
+if(i0[0x8769]){const e=ifd(u32(i0[0x8769]+8))[0x9003];if(e){const at=b+u32(e+8);let s='';for(let i=0;i<19;i++)s+=String.fromCharCode(v.getUint8(at+i));if(/^\d{4}:\d\d:\d\d \d\d:\d\d/.test(s))out.taken=s.replace(/^(\d{4}):(\d\d):/,'$1-$2-')}}
+if(i0[0x8825]){const g=ifd(u32(i0[0x8825]+8)),deg=e=>{const at=b+u32(e+8);return [0,1,2].reduce((a,i)=>a+u32(at+i*8)/u32(at+i*8+4)/60**i,0)},ref=e=>String.fromCharCode(v.getUint8(e+8));if(g[2]&&g[4]){const la=deg(g[2])*(ref(g[1])==='S'?-1:1),lo=deg(g[4])*(ref(g[3])==='W'?-1:1);if(isFinite(la+lo))out.gps=la.toFixed(5)+','+lo.toFixed(5)}}}catch(e){}return out}
+const shrink=f=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,1000/Math.max(i.width,i.height));c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.75))};i.onerror=no;i.src=u});
+async function pickPhotos(files){const t=trip(),list=[];let skip=0;toast('写真を確認しています…');
+for(const f of files){try{const h=crypto.subtle?[...new Uint8Array(await crypto.subtle.digest('SHA-1',await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join(''):f.size+'_'+f.lastModified;
+if((t.photos||[]).some(p=>p.hash===h)||list.some(p=>p.hash===h)){skip++;continue}
+const m=await exif(f),d=m.taken?.slice(0,10),hit=d&&db.trips.find(x=>d>=x.start&&d<=x.end),mine=d&&d>=t.start&&d<=t.end;
+list.push({id:uid(),hash:h,...m,src:await shrink(f),ok:mine,why:[!d?'撮影日時を読み取れません':mine?'撮影日が旅行期間内':hit?'撮影日は「'+hit.name+'」の期間内':'撮影日は期間外',(g=>!g?'位置情報なし':(g.ok?'旅行先の周辺':'旅行先から離れています')+'（県庁所在地から約'+g.km+'km）')(near(m.gps,t))].join('／')})}catch(e){skip++}}
+if(!list.length)return toast('追加できる写真がありません（重複か読み込み不可）');
+const d=$('#dlg');d.innerHTML=`<h2>追加候補：${esc(t.name)}</h2>${skip?`<small>重複・読み込み不可の${skip}枚を除きました</small>`:''}`+list.map((p,i)=>`<label class="card row"><input type="checkbox" value="${i}" ${p.ok?'checked':''}><img class="th" src="${p.src}" alt=""><span class="grow">追加する<small>${esc(p.taken||'日時不明')}\n${esc(p.why)}</small></span></label>`).join('')+'<button class="p w" id="y">選んだ写真を追加</button><button class="w" id="n">キャンセル</button>';
+d.onchange=null;d.onclick=async e=>{if(e.target.id==='n')d.close();if(e.target.id!=='y')return;const sel=[...d.querySelectorAll(':checked')].map(c=>list[c.value]);d.close();let n=0;t.photos=t.photos||[];
+for(const{src,ok,why,...p} of sel){try{await idb('put',src,p.id);t.photos.push(p);n++}catch(e){}}
+save(n===sel.length?n+'枚を追加しました':(sel.length-n)+'枚は保存できませんでした')};d.showModal()}
+function memories(t){const mode=view.mode||'日付別',a=(t.photos||[]).filter(p=>mode!=='お気に入り'||p.fav).sort((x,y)=>(x.taken||'9').localeCompare(y.taken||'9')),groups={};
+a.forEach(p=>{const k=mode==='場所別'?p.place||(p.gps?'位置 '+p.gps.split(',').map(n=>(+n).toFixed(2)).join(', '):'場所未設定'):p.taken?jp(p.taken.slice(0,10)):'日時不明';(groups[k]=groups[k]||[]).push(p)});
+return '<label class="btn p w">写真を選ぶ<input type="file" id="pick" accept="image/*" multiple hidden></label>'+tabs(['日付別','場所別','お気に入り'].map(x=>[x,x]),mode,'mode')+(Object.entries(groups).map(([k,l])=>`<h3>${esc(k)}</h3><div class="grid">${l.map(p=>`<button data-a="photo" data-v="${p.id}" aria-label="写真を開く"><img data-img="${p.id}" alt=""></button>`).join('')}</div>`).join('')||'<small class="card">写真はまだありません。</small>')}
+const fill=()=>document.querySelectorAll('img[data-img]').forEach(i=>idb('get',i.dataset.img).then(s=>{if(s)i.src=s;else i.alt='写真なし'}).catch(()=>i.alt='読込失敗'));
+function editPhoto(id){const t=trip(),p=t.photos.find(x=>x.id===id),evs=['なし',...t.events.map(e=>esc(e.date.slice(5)+' '+e.title))];
+form(`<img data-img="${p.id}" alt="" style="width:100%"><small>撮影日時: ${esc(p.taken||'不明')}</small>${p.gps?`<a href="https://www.google.com/maps/search/?api=1&query=${p.gps}" target="_blank" rel="noopener">地図で撮影場所を見る</a>`:'<small>位置情報なし</small>'}`,[['place','撮影場所','text',[...new Set(t.events.map(e=>e.place).filter(Boolean))]],['note','コメント','area'],['ev','関連する予定','select',evs],['star','お気に入り','chips',['いいえ','はい']]],{...p,ev:esc(p.ev||'なし'),star:p.fav?'はい':'いいえ'},v=>{const{star,...r}=v;Object.assign(p,r,{fav:star==='はい'});save()},()=>{drop(t.photos,p);idb('delete',p.id).catch(()=>{});save('アルバムから削除しました')});fill()}
+document.addEventListener('change',e=>{if(e.target.id==='pick'&&e.target.files.length)pickPhotos([...e.target.files])});
+
+/* 費用 */
+const CK=['交通','宿泊','食事','観光','買い物','その他'],yen=n=>'¥'+n.toLocaleString('ja-JP'),amt=x=>Math.max(0,Math.round(Number(x.cost)||0));
+function costs(t){const all=[
+...t.events.map(e=>({a:'event',id:e.id,label:e.title,kind:{移動:'交通',食事:'食事',カフェ:'食事',観光:'観光',イベント:'観光',買い物:'買い物',宿泊:'宿泊'}[e.kind]||'その他',n:amt(e)})),
+...t.books.map(b=>({a:'book',id:b.id,label:b.name,kind:b.kind==='ホテル'?'宿泊':b.kind==='その他'?'その他':'交通',n:amt(b)})),
+...(t.costs||[]).map(c=>({a:'cost',id:c.id,label:c.name||c.kind,kind:c.kind,n:amt(c)}))].filter(x=>x.n||x.a==='cost');
+const sum=a=>a.reduce((s,x)=>s+x.n,0);
+return `<h2>合計 <span style="color:var(--ac)">${yen(sum(all))}</span></h2>`+btn('addCost','費用を追加','p w')+CK.map(k=>{const a=all.filter(x=>x.kind===k);return a.length?`<h3>${k}　${yen(sum(a))}</h3>`+a.map(x=>`<div class="card row"><span class="grow">${esc(x.label)}<small>${yen(x.n)}${x.a==='event'?'（予定）':x.a==='book'?'（予約）':''}</small></span>${btn(x.a,'編集','',x.id)}</div>`).join(''):''}).join('')}
+function editCost(x){const t=trip();form(x?'費用を編集':'費用を追加',[['kind','カテゴリ','chips',CK],['cost','金額','number',null,1],['name','内容（任意）']],x||{},v=>{t.costs=t.costs||[];upsert(t.costs,x,v);save()},x&&(()=>{drop(t.costs,x);save('削除しました')}))}
+
+/* 経路 */
+let route=null;
+function askRoute(){const t=trip(),pl=[...new Set([t.city,...t.events.map(e=>e.place)].filter(Boolean))].slice(-8);
+form('経路を調べる',[['a','出発地','text',pl,1],['b','目的地','text',pl,1],['how','移動手段','chips',['電車・バス','車','徒歩']],['time','出発時刻','time']],{},findRoute)}
+async function findRoute(v){const t=trip(),r=route={...v,id:t.id,date:view.day,busy:true};render();
+try{const sample=await window.claude?.use('sample');
+if(!sample||!(await sample.limits()).webSearch)throw 0;
+const res=await sample(`ウェブ検索で「${t.pref}${t.city}」旅行中の経路を調べてください。出発:${v.a} 目的地:${v.b} 手段:${v.how} 日付:${r.date} 時刻:${v.time||'指定なし'}。推測で時刻表を作らない。確認できない項目は空文字かnull。JSONだけを返す: {"minutes":null,"km":null,"summary":"路線や乗り換え","times":"確認できた発車時刻","fare":""}`,{webSearch:true});
+if(!res.sources?.length)throw 0;
+r.res=JSON.parse(res.text.slice(res.text.indexOf('{'),res.text.lastIndexOf('}')+1));r.sources=res.sources.slice(0,3)}catch(e){r.err=true}
+r.busy=false;render()}
+function routeBox(){const r=route;if(!r||r.id!==view.id)return '';const x=r.res||{},mode=r.how==='車'?'driving':r.how==='徒歩'?'walking':'transit';
+return `<div class="card hot"><b>${esc(r.a)} → ${esc(r.b)}</b>`+(r.busy?'<small>調べています…（1分ほどかかることがあります）</small>':r.err?'<small>経路を確認できませんでした。下の地図で確認してください。</small>':`<small>${esc(['所要時間の目安: '+(x.minutes?x.minutes+'分':'未確認'),'距離の目安: '+(x.km?x.km+'km':'未確認'),x.summary,x.times&&'発車時刻: '+x.times,x.fare&&'料金: '+x.fare].filter(Boolean).join('\n'))}</small>`+r.sources.filter(s=>/^https:\/\//.test(s.url)).map(s=>`<small><a href="${esc(s.url)}" target="_blank" rel="noopener">参照: ${esc(s.title||s.url)}</a></small>`).join('')+btn('routeAdd','予定に追加','p w'))+`<a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(r.a)}&destination=${encodeURIComponent(r.b)}&travelmode=${mode}" target="_blank" rel="noopener">地図で正確な経路を見る</a></div>`}
+function routeAdd(){const r=route,m=Number(r.res?.minutes);let to='';if(r.time&&m>0){const[h,n]=r.time.split(':').map(Number),s=h*60+n+m;if(s<1440)to=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+editEvent(null,{date:r.date,kind:'移動',title:r.a+' → '+r.b,from:r.time,to,place:r.a,move:r.how==='車'?'🚗 車':r.how==='徒歩'?'🚶 徒歩':'🚃 電車',memo:r.res?.summary||''})}
+
+/* 撮影場所の判定とバックアップ */
+const PC='43.06,141.35;40.82,140.74;39.7,141.15;38.27,140.87;39.72,140.1;38.24,140.36;37.75,140.47;36.34,140.45;36.57,139.88;36.39,139.06;35.86,139.65;35.61,140.12;35.69,139.69;35.45,139.64;37.9,139.02;36.7,137.21;36.59,136.63;36.07,136.22;35.66,138.57;36.65,138.18;35.39,136.72;34.98,138.38;35.18,136.91;34.73,136.51;35,135.87;35.02,135.76;34.69,135.52;34.69,135.18;34.69,135.83;34.23,135.17;35.5,134.24;35.47,133.05;34.66,133.93;34.4,132.46;34.19,131.47;34.07,134.56;34.34,134.04;33.84,132.77;33.56,133.53;33.61,130.42;33.25,130.3;32.74,129.87;32.79,130.74;33.24,131.61;31.91,131.42;31.56,130.56;26.21,127.68'.split(';').map(x=>x.split(',').map(Number));
+function near(gps,t){const i=Object.keys(PREF).indexOf(t.pref),c=PC[i];if(!gps||!c)return null;const[a,o]=gps.split(',').map(Number),km=Math.round(111*Math.hypot(a-c[0],(o-c[1])*Math.cos(c[0]*Math.PI/180)));return{km,ok:km<=(i===0||i===46?450:150)}}
+const ext=(q,l)=>`<a href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">${l}</a>`;
+async function exportFile(){try{const photos={};for(const t of db.trips)for(const p of t.photos||[]){const x=await idb('get',p.id);if(!x)throw 0;photos[p.id]=x}
+const data=JSON.stringify({app:'tabinote',v:2,db,photos}),filename=`tabinote-${today()}.json`;
+if(window.claude){const dl=await window.claude.use('downloads');if(!dl)return toast('この画面ではファイルを保存できません');await dl.save({filename,data})}
+else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+toast('書き出しを実行しました。ファイルを確認してください')}catch(e){toast('書き出せませんでした')}}
+async function importFile(f){let j,n;try{j=JSON.parse(await f.text(),(k,v)=>{if(k==='id'&&!/^\w+$/.test(v))throw 0;return typeof v==='string'?v.replace(/</g,'＜'):v});n=j.db||j;
+if(!n.trips.every(t=>t.id&&t.start&&t.end&&[t.events,t.pack,t.books].every(Array.isArray))||!n.presets.every(p=>Array.isArray(p.items)))throw 0}catch(e){return toast('ファイルが壊れているか形式が違います。データは変えていません')}
+confirmBox(`今の旅行${db.trips.length}件を、ファイルの${n.trips.length}件に置き換えますか？`,async()=>{try{for(const[id,src]of Object.entries(j.photos||{}))if(/^\w+$/.test(id)&&String(src).startsWith('data:image/'))await idb('put',src,id);localStorage.setItem('tabinote',JSON.stringify(n));db=n;locked=false;go({s:'list'});toast('復元しました')}catch(e){toast('容量不足などで復元できません。今のデータはそのままです')}})}
+function backupSheet(){const d=$('#dlg');d.innerHTML='<h2 tabindex="-1" autofocus>バックアップ</h2><small>旅行・予定・予約・持ち物・費用・写真を1つのファイルにまとめます。自動同期はありません。別の環境へは、このファイルで移します。</small><button class="p w" id="ex">ファイルに書き出す</button><label class="btn w">ファイルから復元<input type="file" id="im" accept=".json,application/json" hidden></label><button class="w" id="n">閉じる</button>';
+d.oninput=null;d.onchange=e=>{if(e.target.id==='im'&&e.target.files[0]){const f=e.target.files[0];d.close();importFile(f)}};d.onclick=e=>{if(e.target.id==='n')d.close();if(e.target.id==='ex'){d.close();exportFile()}};d.showModal()}
+
+function render(){const a=$('#app'),t=trip();let h='';
+if(view.s==='list'){h=`<h1>TABINOTE</h1>`+btn('newTrip','旅行を追加','p w')+`<div class="row">${btn('presets','持ち物プリセット','grow')}${btn('backup','バックアップ','grow')}</div>`;
+const l=[...db.trips].sort((x,y)=>(status(x)==='完了')-(status(y)==='完了')||x.start.localeCompare(y.start));
+h+=l.map(x=>`<div class="card ${status(x)==='旅行中'?'hot':''}"><div class="cover" style="background-image:url('${esc(x.cover)}')"><span>${status(x)}${status(x)==='予定'?'　あと'+Math.round((new Date(x.start)-new Date(today()))/864e5)+'日':''}</span></div><h2>${esc(x.name)}</h2><small>${esc(x.pref+' '+x.city)}\n${jp(x.start)}〜${jp(x.end)}</small>${btn('open','旅行を開く','w',x.id)}</div>`).join('')||'<small class="card">まだ旅行がありません。「旅行を追加」から始めましょう。</small>'}
+else if(view.s==='presets')h=btn('home','‹ 旅行一覧')+'<h2>持ち物プリセット</h2>'+btn('newPreset','プリセットを作る','p w')+db.presets.map(p=>`<div class="card row"><span class="grow">${esc(p.name)}<small>${p.items.length}点</small></span>${btn('preset','編集','',p.id)}</div>`).join('');
+else if(view.s==='preset'){const p=target();h=btn('presets','‹ プリセット一覧')+`<h2>${esc(p.name)}</h2><div class="row">${btn('rename','名前を変更')}${btn('delPreset','プリセットを削除')}</div>`+packing(p.items,true)}
+else{h=btn('home','‹ 旅行一覧')+`<div class="cover hero" style="background-image:url('${esc(t.cover)}')"><span>${status(t)}</span></div><h2>${esc(t.name)}</h2><small>${esc(t.pref+' '+t.city)} ${jp(t.start)}〜${jp(t.end)}\n${esc(t.memo)}</small>${btn('editTrip','旅行を編集・削除','w')}`+tabs([['予定','予定'],['おでかけ','おでかけ'],['天気','天気'],['持ち物','持ち物'],['予約','予約'],['費用','費用'],['思い出','思い出']],view.tab,'tab');
+if(view.tab==='予定'){const days=[];for(let d=new Date(t.start+'T00:00');ymd(d)<=t.end&&days.length<60;d.setDate(d.getDate()+1))days.push(ymd(d));
+const all=[...new Set([...days,...t.events.map(e=>e.date)])].sort();if(!all.includes(view.day))view.day=all.includes(today())?today():all[0];
+const ev=t.events.filter(e=>e.date===view.day).sort((x,y)=>(x.from||'99').localeCompare(y.from||'99')),now=new Date().toTimeString().slice(0,5),isT=view.day===today();
+const cur=isT&&ev.filter(e=>e.from&&e.from<=now&&(!e.to||e.to>now)).pop(),next=isT&&ev.find(e=>e.from>now);
+h+=tabs(all.map(d=>[d,jp(d)]),view.day,'day')+btn('addEvent','予定を追加','p w')+btn('route','経路・移動時間を調べる','w')+routeBox()+(ev.map(e=>`<div class="card ${e===cur||e===next?'hot':''}">${e===cur?'<b>現在の予定</b>':e===next?'<b>次の予定</b>':''}<div class="row"><b class="grow">${e.from||'時刻未定'}${e.to?'〜'+e.to:''}　${e.kind}</b>${btn('event','編集','',e.id)}</div>${esc(e.title)}<small>${esc([e.place,e.addr,e.move!=='なし'?e.move:'',e.memo].filter(Boolean).join('\n'))}</small></div>`).join('')||'<small class="card">この日の予定はまだありません。</small>')}
+else if(view.tab==='持ち物')h+=`<div class="row">${btn('usePreset','プリセットから追加','grow')}${btn('copy','過去の旅行からコピー','grow')}${btn('asPreset','プリセットに保存','grow')}</div>`+packing(t.pack);
+else if(view.tab==='おでかけ')h+=guide(t);
+else if(view.tab==='天気')h+=weather(t);
+else if(view.tab==='思い出')h+=memories(t);
+else if(view.tab==='費用')h+=costs(t);
+else h+=btn('addBook','予約を追加','p w')+t.books.map(b=>`<div class="card"><div class="row"><b class="grow">${b.kind}　${esc(b.name)}</b>${btn('book','編集','',b.id)}</div><small>${esc([b.no&&'予約番号 '+b.no,(b.from||b.dep)&&'出発 '+b.from+' '+b.dep.replace('T',' '),(b.to||b.arr)&&'到着 '+b.to+' '+b.arr.replace('T',' '),b.addr,b.memo].filter(Boolean).join('\n'))}</small></div>`).join('')}
+a.innerHTML=h;fill()}
+const go=o=>{Object.assign(view,o);render();scrollTo(0,0)};
+const A={route:askRoute,routeAdd,addCost:()=>editCost(),cost:v=>editCost(trip().costs.find(c=>c.id===v)),mode:v=>go({mode:v}),photo:editPhoto,wx:getWx,wxAdd:()=>merge(wxTips(trip()).map(([cat,name])=>({cat,name,qty:'1'}))),cat:v=>{err='';go({cat:v,genre:null})},genre:v=>{err='';view.genre=v;render()},search,fav:mark('fav'),want:mark('want'),visited:mark('visited'),
+toPlan:v=>{const s=spot(v),t=trip();editEvent(null,{date:view.day||t.start,kind:view.cat==='グルメ'?'食事':view.cat==='カフェ'?'カフェ':view.cat==='お土産'?'買い物':'観光',title:s.name,place:s.name,addr:s.addr})},home:()=>go({s:'list'}),presets:()=>go({s:'presets'}),preset:v=>go({s:'preset',pid:v}),open:v=>go({s:'trip',id:v,tab:'予定',day:null}),tab:v=>{wxErr='';go({tab:v})},day:v=>{view.day=v;render()},
+newTrip:()=>editTrip(),editTrip:()=>editTrip(trip()),addEvent:()=>editEvent(),event:v=>editEvent(trip().events.find(e=>e.id===v)),addBook:()=>editBook(),book:v=>editBook(trip().books.find(e=>e.id===v)),
+addItem:()=>editItem(),item:v=>{const L=target();editItem((L.items||L.pack).find(i=>i.id===v))},
+check:v=>{const i=trip().pack.find(i=>i.id===v);i.done=!i.done;save()},
+newPreset:()=>form('プリセットを作る',[['name','名前','text',null,1]],{},v=>{const p={id:uid(),name:v.name,items:[]};db.presets.push(p);view.s='preset';view.pid=p.id;save()}),
+rename:()=>form('名前を変更',[['name','名前','text',null,1]],target(),v=>{target().name=v.name;save()}),
+delPreset:()=>confirmBox('このプリセットを削除しますか？',()=>{drop(db.presets,target());view.s='presets';save('削除しました')}),
+asPreset:()=>form('プリセットに保存',[['name','名前','text',null,1]],{},v=>{db.presets.push({id:uid(),name:v.name,items:trip().pack.map(i=>({...i,id:uid(),done:false}))});save()}),
+usePreset:()=>{const d=$('#dlg');d.innerHTML='<h2>使うセットを選ぶ</h2>'+db.presets.map(p=>`<label class="row"><input type="checkbox" value="${p.id}">${esc(p.name)}（${p.items.length}点）</label>`).join('')+'<button class="p w" id="y">追加する</button><button class="w" id="n">キャンセル</button>';d.onchange=null;d.onclick=e=>{if(e.target.id==='n')d.close();if(e.target.id==='y'){const ids=[...d.querySelectorAll(':checked')].map(c=>c.value);d.close();merge(db.presets.filter(p=>ids.includes(p.id)).flatMap(p=>p.items))}};d.showModal()},
+copy:()=>{const o=db.trips.filter(x=>x.id!==view.id&&x.pack.length).sort((a,b)=>b.start.localeCompare(a.start));if(!o.length)return toast('コピーできる旅行がまだありません');const n=o.map((x,i)=>`${i+1}. ${x.name}`);form('コピー元を選ぶ',[['src','旅行','select',n.map(esc)]],{},v=>merge(o[parseInt(v.src)-1].pack))},
+backup:backupSheet};
+document.addEventListener('click',e=>{const b=e.target.closest('#app [data-a]');if(b)A[b.dataset.a](b.dataset.v)});
+render();if(locked)toast('保存データを読み込めません。上書きを止めています');
+</script></body></html>
