@@ -208,7 +208,7 @@ const mark=k=>v=>{const s=spot(v);s[k]=!s[k];save()};
 /* 天気 */
 let wxBusy=false,wxErr='';
 const tripDays=t=>{const a=[];for(let d=new Date(t.start+'T00:00');ymd(d)<=t.end&&a.length<60;d.setDate(d.getDate()+1))a.push(ymd(d));return a};
-const inRange=d=>{const l=new Date();l.setDate(l.getDate()+9);return d>=today()&&d<=ymd(l)};
+const inRange=d=>{const l=new Date();l.setDate(l.getDate()+(window.claude?9:15));return d>=today()&&d<=ymd(l)};
 const num=v=>typeof v==='number'&&isFinite(v)?v:null;
 const wxData=t=>t.weather&&t.weather.place===t.pref+t.city?t.weather:null;
 function wxTips(t){const w=wxData(t),a=w?tripDays(t).filter(inRange).map(d=>w.days[d]).filter(Boolean):[],r=[];
@@ -221,7 +221,7 @@ return `<small>おすすめの服装: ${s}${min!==null&&max-min>=8?'\n朝晩は�
 function weather(t){const w=wxData(t),days=tripDays(t),tips=wxTips(t),f=v=>v===null?'不明':v;
 let h=`<h3>旅行先の天気：${esc(t.city||t.pref)}</h3>`;
 h+=ext(`${t.city||t.pref} 天気予報`,'天気予報サイトで確認する');
-if(!window.claude)h+='<small>Safariではアプリ内の予報取得は使えません。</small>';else if(days.some(inRange))h+=btn('wx',wxBusy?'取得中…':w?'予報を更新する':'予報を取得する','p w');else h+='<small>予報を取得できるのは今日から10日先までです。</small>';
+if(days.some(inRange))h+=btn('wx',wxBusy?'取得中…':w?'予報を更新する':'予報を取得する','p w');else h+='<small>予報を取得できるのは今日から'+(window.claude?10:16)+'日先までです。</small>';
 if(wxErr)h+=`<div class="card hot">${wxErr}</div>`;
 h+=days.map(d=>{const x=inRange(d)&&w&&w.days[d];if(!x)return `<div class="card"><b>${jp(d)}</b><small>${inRange(d)?'未取得':'予報対象外'}</small></div>`;
 const i=/雪/.test(x.sky)?'❄️':/雨/.test(x.sky)?'🌧️':/晴/.test(x.sky)?'☀️':'☁️';
@@ -229,7 +229,22 @@ return `<div class="card"><b>${jp(d)}　${i} ${esc(x.sky)}</b><div>最高 ${f(x.
 if(w)h+=`<small>${esc(w.at)}に取得</small>`+w.sources.filter(s=>/^https:\/\//.test(s.url)).map(s=>`<small><a href="${esc(s.url)}" target="_blank" rel="noopener">参照: ${esc(s.title||s.url)}</a></small>`).join('');
 if(tips.length)h+=`<h3>天気に合わせた持ち物</h3><div class="card hot">${tips.map(x=>x[1]).join('、')}</div>`+btn('wxAdd','持ち物リストに追加','w');
 return h}
-async function getWx(){const t=trip(),dates=tripDays(t).filter(inRange);if(wxBusy)return;wxBusy=true;wxErr='';render();
+/* Safari等ではOpen-Meteoから直接取得(Claude内では外部通信できないため検索を使う) */
+const getJson=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout?.(15000)});if(!r.ok)throw 0;return r.json()};
+const WMO=c=>c<=1?'晴れ':c<=3?'曇り':c<=48?'霧':c<=67?'雨':c<=77?'雪':c<=82?'にわか雨':c<=86?'にわか雪':'雷雨';
+async function openMeteo(){const t=trip();if(wxBusy)return;wxBusy=true;wxErr='';render();
+try{const i=Object.keys(PREF).indexOf(t.pref),base=PC[i];let pos=base,label=base?t.pref+'の代表地点':'';
+if(t.city){try{const g=await getJson(`https://geocoding-api.open-meteo.com/v1/search?count=10&language=ja&name=${encodeURIComponent(t.city)}`);
+const hit=(g.results||[]).find(r=>!base||Math.hypot(r.latitude-base[0],r.longitude-base[1])<(i===0?4:2));if(hit){pos=[hit.latitude,hit.longitude];label=hit.name}}catch(e){}}
+if(!pos)throw{code:'place'};
+const d=(await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${pos[0]}&longitude=${pos[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)).daily;
+const days={},n=v=>typeof v==='number'?Math.round(v):null,want=tripDays(t);
+d.time.forEach((day,k)=>{if(want.includes(day)&&d.weather_code[k]!==null)days[day]={sky:WMO(d.weather_code[k]),max:n(d.temperature_2m_max[k]),min:n(d.temperature_2m_min[k]),rain:n(d.precipitation_probability_max[k])}});
+if(!Object.keys(days).length)throw 0;
+t.weather={place:t.pref+t.city,at:new Date().toLocaleString('ja-JP')+'（地点: '+label+'）',days,sources:[{url:'https://open-meteo.com/',title:'Weather data by Open-Meteo.com（CC BY 4.0）'}]};wxBusy=false;return save('予報を取得しました')}
+catch(e){wxErr=e?.code==='place'?'場所を特定できませんでした。下のリンクで確認してください。':'予報を取得できませんでした。通信を確認して、もう一度お試しください。'}
+wxBusy=false;render()}
+async function getWx(){if(!window.claude)return openMeteo();const t=trip(),dates=tripDays(t).filter(inRange);if(wxBusy)return;wxBusy=true;wxErr='';render();
 try{const sample=await window.claude?.use('sample');
 if(!sample||!(await sample.limits()).webSearch)throw{code:'unavailable'};
 const res=await sample(`今日は${today()}。ウェブ検索で${t.pref}${t.city}の最新の天気予報を調べ、次の日付だけ答えてください: ${dates.join(',')}。発表されていない日は含めない。推測や平年値は使わない。不明な数値はnull。JSONだけを返す: {"days":[{"date":"YYYY-MM-DD","sky":"晴れ","max":0,"min":0,"rain":0}]}`,{webSearch:true});
